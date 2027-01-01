@@ -1,0 +1,10 @@
+{% extends 'core/base.html' %}
+{% block title %}Delete record{% endblock %}{% block heading %}Delete record{% endblock %}
+{% block content %}<div class="card p-4 mx-auto" style="max-width:560px">
+<h4 class="text-danger"><i class="bi bi-exclamation-triangle"></i> Delete this record?</h4>
+<p><strong>{{ obj }}</strong></p>
+<p class="text-muted">This is an administrator-only action and will be written to the activity log. Financial history should normally be corrected, not deleted.</p>
+<form method="post">{% csrf_token %}
+<button class="btn btn-danger">Yes, delete</button>
+<a class="btn btn-outline-secondary" href="{% url 'module_list' module %}">Cancel</a></form>
+</div>{% endblock %}

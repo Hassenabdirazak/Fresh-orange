@@ -1,0 +1,24 @@
+{% extends 'core/base.html' %}
+{% block title %}{{ title }}{% endblock %}{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+<h4 class="mb-0">{{ title }}</h4>
+<div class="ms-auto d-flex gap-2 no-print">
+<a class="btn btn-outline-danger" href="?export=pdf&date_from={{ date_from }}&date_to={{ date_to }}&farmer={{ farmer_id }}"><i class="bi bi-file-pdf"></i> PDF</a>
+<a class="btn btn-outline-success" href="?export=xlsx&date_from={{ date_from }}&date_to={{ date_to }}&farmer={{ farmer_id }}"><i class="bi bi-file-excel"></i> Excel</a>
+<a class="btn btn-outline-secondary" href="?export=csv&date_from={{ date_from }}&date_to={{ date_to }}&farmer={{ farmer_id }}">CSV</a>
+<button class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+<a class="btn btn-outline-secondary" href="{% url 'reports' %}">All reports</a></div></div>
+<form method="get" class="card p-3 mb-3 no-print"><div class="row g-2 align-items-end">
+<div class="col-md-3"><label class="form-label small">Farmer</label><select class="form-select" name="farmer">
+<option value="">All farmers</option>{% for f in farmers %}<option value="{{ f.pk }}" {% if farmer_id == f.pk|stringformat:'s' %}selected{% endif %}>{{ f.full_name }}</option>{% endfor %}</select></div>
+<div class="col-md-2"><label class="form-label small">From</label><input type="date" class="form-control" name="date_from" value="{{ date_from }}"></div>
+<div class="col-md-2"><label class="form-label small">To</label><input type="date" class="form-control" name="date_to" value="{{ date_to }}"></div>
+<div class="col-auto"><button class="btn btn-success">Filter</button></div></div></form>
+<div class="card overflow-hidden"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+<thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell|default:'—' }}</td>{% endfor %}</tr>
+{% empty %}<tr><td colspan="12" class="text-center text-muted py-4">No records for this report / filter.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+<p class="text-muted small mt-2">{{ rows|length }} record(s)</p>
+{% endblock %}

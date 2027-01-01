@@ -1,0 +1,37 @@
+{% extends 'core/base.html' %}
+{% block title %}{{ farmer.full_name }}{% endblock %}{% block heading %}Farmer Profile{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+  <h4 class="mb-0">{{ farmer.full_name }} <small class="text-muted">{{ farmer.code }}</small></h4>
+  <span class="badge {% if farmer.is_active %}bg-success{% else %}bg-secondary{% endif %}">{{ farmer.status }}</span>
+  <div class="ms-auto d-flex gap-2">
+    <a class="btn btn-primary" href="{% url 'module_add' 'loans' %}?farmer={{ farmer.pk }}"><i class="bi bi-cash-coin"></i> New loan</a>
+    <a class="btn btn-outline-secondary" href="{% url 'module_edit' 'farmers' farmer.pk %}"><i class="bi bi-pencil"></i> Edit</a>
+    <a class="btn btn-outline-secondary" href="{% url 'module_list' 'farmers' %}">Back</a>
+  </div>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="card stat-card p-3"><div class="text-muted small">Phone</div><div class="value" style="font-size:1.05rem">{{ farmer.phone|default:'—' }}</div>
+    <div class="text-muted small">{{ farmer.address }} · since {{ farmer.registration_date }}</div></div></div>
+  <div class="col-md-3"><div class="card stat-card p-3"><div class="text-muted small">Total borrowed</div><div class="value">{{ business.currency }} {{ farmer.total_borrowed|floatformat:2 }}</div></div></div>
+  <div class="col-md-3"><div class="card stat-card p-3"><div class="text-muted small">Total repaid (cash {{ farmer.total_cash_repaid|floatformat:2 }} + oranges {{ farmer.total_orange_repaid_value|floatformat:2 }})</div>
+    <div class="value">{{ business.currency }} {{ farmer.total_repaid|floatformat:2 }}</div></div></div>
+  <div class="col-md-3"><div class="card stat-card p-3"><div class="text-muted small">Outstanding debt</div>
+    <div class="value" style="color:{% if farmer.outstanding_debt > 0 %}#c0392b{% else %}var(--green){% endif %}">{{ business.currency }} {{ farmer.outstanding_debt|floatformat:2 }}</div></div></div>
+</div>
+{% if farmer.notes %}<div class="card p-3 mb-3"><strong>Notes:</strong> {{ farmer.notes }}</div>{% endif %}
+<div class="card p-3 mb-3"><h6 class="fw-bold">Loan History</h6><div class="table-responsive">
+<table class="table align-middle mb-0"><thead><tr><th>Loan ID</th><th>Date</th><th>Type</th><th>Amount</th><th>Repaid</th><th>Outstanding</th><th>Status</th><th></th></tr></thead>
+<tbody>{% for l in loans %}<tr><td>{{ l.code }}</td><td>{{ l.loan_date }}</td><td>{{ l.get_loan_type_display }}</td>
+<td>{{ l.amount|floatformat:2 }}</td><td>{{ l.total_repaid|floatformat:2 }}</td><td><strong>{{ l.outstanding_balance|floatformat:2 }}</strong></td>
+<td><span class="badge badge-soft">{{ l.status }}</span></td>
+<td class="text-end"><a class="btn btn-sm btn-outline-success" href="{% url 'loan_detail' l.pk %}">View</a>
+{% if l.outstanding_balance > 0 %}<a class="btn btn-sm btn-primary" href="{% url 'module_add' 'repayments' %}?loan={{ l.pk }}">Repay</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="8" class="text-muted text-center py-3">No loans yet.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card p-3"><h6 class="fw-bold">Repayment History</h6><div class="table-responsive">
+<table class="table align-middle mb-0"><thead><tr><th>ID</th><th>Date</th><th>Type</th><th>Loan</th><th>Qty (kg)</th><th>Price/kg</th><th>Value</th><th>Method</th></tr></thead>
+<tbody>{% for r in repayments %}<tr><td>{{ r.code }}</td><td>{{ r.payment_date }}</td><td>{{ r.get_repayment_type_display }}</td>
+<td>{{ r.loan.code }}</td><td>{{ r.quantity_kg|default:'—' }}</td><td>{{ r.price_per_kg|default:'—' }}</td>
+<td><strong>{{ r.amount|floatformat:2 }}</strong></td><td>{{ r.get_payment_method_display }}</td></tr>
+{% empty %}<tr><td colspan="8" class="text-muted text-center py-3">No repayments yet.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

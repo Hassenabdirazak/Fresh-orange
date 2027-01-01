@@ -1,0 +1,27 @@
+{% extends 'core/base.html' %}
+{% block title %}{{ loan.code }}{% endblock %}{% block heading %}Loan Details{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+  <h4 class="mb-0">{{ loan.code }} — <a href="{% url 'farmer_detail' loan.farmer.pk %}">{{ loan.farmer.full_name }}</a></h4>
+  <span class="badge badge-soft">{{ loan.status }}</span>
+  <div class="ms-auto d-flex gap-2">
+    {% if loan.outstanding_balance > 0 %}
+    <a class="btn btn-success" href="{% url 'module_add' 'repayments' %}?loan={{ loan.pk }}&type=cash"><i class="bi bi-cash"></i> Cash repayment</a>
+    <a class="btn btn-primary" href="{% url 'module_add' 'repayments' %}?loan={{ loan.pk }}&type=orange"><i class="bi bi-basket"></i> Orange repayment</a>{% endif %}
+    <a class="btn btn-outline-secondary" href="{% url 'module_list' 'loans' %}">Back</a>
+  </div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card stat-card p-3"><div class="text-muted small">Loan amount ({{ loan.loan_date }})</div><div class="value">{{ business.currency }} {{ loan.amount|floatformat:2 }}</div>
+  <div class="text-muted small">{{ loan.get_loan_type_display }} · recorded by {{ loan.recorded_by|default:'—' }}</div></div></div>
+  <div class="col-md-3"><div class="card stat-card p-3"><div class="text-muted small">Total repaid</div><div class="value">{{ business.currency }} {{ loan.total_repaid|floatformat:2 }}</div></div></div>
+  <div class="col-md-3"><div class="card stat-card p-3"><div class="text-muted small">Outstanding balance</div><div class="value">{{ business.currency }} {{ loan.outstanding_balance|floatformat:2 }}</div></div></div>
+  <div class="col-md-3"><div class="card p-3 h-100"><div class="text-muted small">Description</div>{{ loan.description|default:'—' }}</div></div>
+</div>
+<div class="card p-3"><h6 class="fw-bold">Repayments Against This Loan</h6><div class="table-responsive">
+<table class="table align-middle mb-0"><thead><tr><th>ID</th><th>Date</th><th>Type</th><th>Qty (kg)</th><th>Price/kg</th><th>Value</th><th>Method</th><th>Received by</th><th>Notes</th></tr></thead>
+<tbody>{% for r in repayments %}<tr><td>{{ r.code }}</td><td>{{ r.payment_date }}</td><td>{{ r.get_repayment_type_display }}</td>
+<td>{{ r.quantity_kg|default:'—' }}</td><td>{{ r.price_per_kg|default:'—' }}</td><td><strong>{{ r.amount|floatformat:2 }}</strong></td>
+<td>{{ r.get_payment_method_display }}</td><td>{{ r.received_by|default:'—' }}</td><td>{{ r.notes }}</td></tr>
+{% empty %}<tr><td colspan="9" class="text-muted text-center py-3">No repayments yet.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

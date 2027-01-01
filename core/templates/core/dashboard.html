@@ -1,0 +1,66 @@
+{% extends 'core/base.html' %}
+{% block title %}Dashboard{% endblock %}{% block heading %}Business Dashboard{% endblock %}
+{% block content %}
+<div class="row g-3 mb-4">
+  {% for label, value, icon, kind in cards %}
+  <div class="col-6 col-md-4 col-xl-3"><div class="card stat-card p-3">
+    <div class="d-flex justify-content-between align-items-start"><div>
+      <div class="text-muted small">{{ label }}</div>
+      <div class="value">{% if kind == 'money' %}{{ business.currency }} {{ value|floatformat:2 }}{% else %}{{ value }}{% endif %}</div>
+    </div><div class="icon"><i class="bi {{ icon }}"></i></div></div>
+  </div></div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-4">
+  {% if can_finance %}<div class="col-lg-6"><div class="card p-3 h-100"><h6 class="fw-bold">Monthly Income vs Expenses</h6><canvas id="incomeChart" height="220"></canvas></div></div>{% endif %}
+  <div class="{% if can_finance %}col-lg-6{% else %}col-12{% endif %}"><div class="card p-3 h-100"><h6 class="fw-bold">Monthly Loans vs Repayments</h6><canvas id="loanChart" height="220"></canvas></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-4"><div class="card p-3 h-100"><h6 class="fw-bold">Outstanding Debts</h6>
+    {% for f in outstanding_farmers %}<div class="d-flex justify-content-between border-bottom py-2">
+      <a href="{% url 'farmer_detail' f.pk %}">{{ f.full_name }}</a><strong>{{ business.currency }} {{ f.outstanding_debt|floatformat:2 }}</strong></div>
+    {% empty %}<p class="text-muted mb-0">No outstanding farmer debts. 🎉</p>{% endfor %}
+  </div></div>
+  <div class="col-lg-4"><div class="card p-3 h-100"><h6 class="fw-bold">Recent Farmer Loans</h6>
+    {% for l in recent_loans %}<div class="d-flex justify-content-between border-bottom py-2">
+      <span>{{ l.farmer.full_name }}<br><small class="text-muted">{{ l.code }} · {{ l.loan_date }}</small></span>
+      <span class="text-end"><strong>{{ l.amount|floatformat:2 }}</strong><br><small class="badge badge-soft">{{ l.status }}</small></span></div>
+    {% empty %}<p class="text-muted mb-0">No loans recorded yet.</p>{% endfor %}
+  </div></div>
+  <div class="col-lg-4"><div class="card p-3 h-100"><h6 class="fw-bold">Recent Repayments</h6>
+    {% for r in recent_repayments %}<div class="d-flex justify-content-between border-bottom py-2">
+      <span>{{ r.loan.farmer.full_name }}<br><small class="text-muted">{{ r.code }} · {{ r.get_repayment_type_display }} · {{ r.payment_date }}</small></span>
+      <strong>{{ r.amount|floatformat:2 }}</strong></div>
+    {% empty %}<p class="text-muted mb-0">No repayments recorded yet.</p>{% endfor %}
+  </div></div>
+  {% if recent_sales %}<div class="col-lg-4"><div class="card p-3 h-100"><h6 class="fw-bold">Recent Sales</h6>
+    {% for s in recent_sales %}<div class="d-flex justify-content-between border-bottom py-2">
+      <span>{{ s.display_customer }}<br><small class="text-muted">{{ s.code }} · {{ s.quantity_kg }} kg · {{ s.sale_date }}</small></span>
+      <strong>{{ s.total_amount|floatformat:2 }}</strong></div>{% endfor %}
+  </div></div>{% endif %}
+  {% if recent_expenses %}<div class="col-lg-4"><div class="card p-3 h-100"><h6 class="fw-bold">Recent Expenses</h6>
+    {% for e in recent_expenses %}<div class="d-flex justify-content-between border-bottom py-2">
+      <span>{{ e.get_category_display }}<br><small class="text-muted">{{ e.code }} · {{ e.expense_date }}</small></span>
+      <strong>{{ e.amount|floatformat:2 }}</strong></div>{% endfor %}
+  </div></div>{% endif %}
+  {% if recent_activity %}<div class="col-lg-4"><div class="card p-3 h-100"><h6 class="fw-bold">Business Activity</h6>
+    {% for a in recent_activity %}<div class="border-bottom py-2"><small class="text-muted">{{ a.created_at|date:'Y-m-d H:i' }}</small><br>
+      <strong>{{ a.username }}</strong> — {{ a.action }} <span class="text-muted">{{ a.object_repr }}</span></div>{% endfor %}
+  </div></div>{% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const d={{ chart_json|safe }};
+const opts={responsive:true,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:true}}};
+{% if can_finance %}new Chart(document.getElementById('incomeChart'),{type:'bar',data:{labels:d.labels,datasets:[
+ {label:'Income (sales + other)',data:d.income,backgroundColor:'#176B3A'},
+ {label:'Expenses',data:d.expenses,backgroundColor:'#F58220'}]},options:opts});{% endif %}
+new Chart(document.getElementById('loanChart'),{type:'line',data:{labels:d.labels,datasets:[
+ {label:'Loans given',data:d.loans,borderColor:'#F58220',backgroundColor:'rgba(245,130,32,.15)',fill:true,tension:.3},
+ {label:'Repayments received',data:d.repayments,borderColor:'#176B3A',backgroundColor:'rgba(23,107,58,.12)',fill:true,tension:.3}]},options:opts});
+</script>
+{% endblock %}

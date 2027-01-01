@@ -1,0 +1,41 @@
+# Render Blueprint — FRESH ORANGE Business Management System
+# FREE TEST setup chosen by the owner: the web service sleeps after
+# 15 minutes idle (~1 minute to wake) and the free PostgreSQL database
+# EXPIRES after 30 days. Before entering real farmer-debt data, upgrade:
+# web plan -> starter, database plan -> basic-256mb.
+services:
+  - type: web
+    name: fresh-orange
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: "./build.sh"
+    startCommand: "gunicorn fresh_orange.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120"
+    healthCheckPath: /healthz/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: fresh-orange-db
+          property: connectionString
+      - key: DJANGO_TIME_ZONE
+        value: Africa/Addis_Ababa
+      - key: DJANGO_SUPERUSER_USERNAME
+        value: admin
+      # Entered by the owner during Blueprint creation; never stored in Git.
+      # Remove this variable from Render after the first successful login.
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false
+      - key: DJANGO_SUPERUSER_EMAIL
+        sync: false
+databases:
+  - name: fresh-orange-db
+    plan: free
+    region: frankfurt
+    databaseName: fresh_orange
+    user: fresh_orange

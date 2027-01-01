@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: fresh_orange
+      POSTGRES_USER: fresh_orange
+      POSTGRES_PASSWORD: fresh_orange_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+  web:
+    build: .
+    command: sh -c "python manage.py migrate && gunicorn fresh_orange.wsgi:application --bind 0.0.0.0:8000"
+    environment:
+      DJANGO_DEBUG: "False"
+      DJANGO_SECRET_KEY: change-me-in-production
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      DATABASE_URL: postgres://fresh_orange:fresh_orange_password@db:5432/fresh_orange
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+volumes:
+  postgres_data:
