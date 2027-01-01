@@ -85,6 +85,7 @@ class Loan(TimeStamped):
     code = models.CharField(max_length=20, unique=True, blank=True, editable=False)
     farmer = models.ForeignKey(Farmer, on_delete=models.PROTECT, related_name='loans')
     loan_date = models.DateField(default=timezone.localdate)
+    due_date = models.DateField(null=True, blank=True, verbose_name='Due date / Taariikhda bixinta')
     amount = models.DecimalField(**MONEY)
     description = models.TextField(blank=True)
     loan_type = models.CharField(max_length=20, choices=LOAN_TYPES, default='advance')

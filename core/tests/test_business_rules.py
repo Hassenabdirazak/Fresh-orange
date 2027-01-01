@@ -70,6 +70,25 @@ class BusinessRulesTests(TestCase):
         self.assertContains(dash, 'Lacagaha Maanta La Helay')
         self.assertNotContains(dash, 'Outstanding Farmer Debts')
 
+    def test_sync_api_requires_token_and_round_trips(self):
+        import json, os
+        from unittest.mock import patch
+        with patch.dict(os.environ, {'SYNC_API_TOKEN': 'test-secret'}):
+            self.assertEqual(self.client.get(reverse('sync_pull')).status_code, 401)
+            headers = {'HTTP_X_SYNC_TOKEN': 'test-secret'}
+            created = self.client.post(reverse('sync_push'),
+                data=json.dumps({'kind': 'farmer', 'external_id': 'd1', 'full_name': 'Sync Farmer'}),
+                content_type='application/json', **headers)
+            self.assertEqual(created.status_code, 201)
+            again = self.client.post(reverse('sync_push'),
+                data=json.dumps({'kind': 'farmer', 'external_id': 'd1', 'full_name': 'Sync Farmer'}),
+                content_type='application/json', **headers)
+            self.assertTrue(again.json()['duplicate'])
+            pull = self.client.get(reverse('sync_pull'), **headers)
+            self.assertEqual(pull.status_code, 200)
+            names = [f['full_name'] for f in pull.json()['farmers']]
+            self.assertIn('Sync Farmer', names)
+
     def test_login_required_and_dashboard_loads_for_admin(self):
         self.assertEqual(self.client.get(reverse('dashboard')).status_code, 302)
         self.client.login(username='admin', password='adminpass123')

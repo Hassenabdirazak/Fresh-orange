@@ -27,7 +27,7 @@ class FarmerForm(BootstrapForm):
 class LoanForm(BootstrapForm):
     class Meta:
         model = Loan
-        fields = ['farmer', 'loan_date', 'amount', 'loan_type', 'description']
+        fields = ['farmer', 'loan_date', 'due_date', 'amount', 'loan_type', 'description']
         widgets = {'description': forms.Textarea(attrs={'rows': 3})}
 
 class RepaymentForm(BootstrapForm):

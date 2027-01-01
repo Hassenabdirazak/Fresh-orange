@@ -1,9 +1,11 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
-from . import views
+from . import api, views
 
 urlpatterns = [
     path('healthz/', views.healthz, name='healthz'),
+    path('api/sync/pull/', api.sync_pull, name='sync_pull'),
+    path('api/sync/push/', api.sync_push, name='sync_push'),
     path('login/', auth_views.LoginView.as_view(template_name='registration/login.html'), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('', views.dashboard, name='dashboard'),
