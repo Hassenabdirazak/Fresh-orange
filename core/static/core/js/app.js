@@ -9,6 +9,8 @@
     });
     const b=document.getElementById('sidebarToggle'),s=document.getElementById('sidebar');
     if(b&&s)b.addEventListener('click',()=>s.classList.toggle('show'));
+    // nav-scroll-fix-v1: close the mobile menu after choosing a page
+    if(s)s.querySelectorAll('a.nav-link').forEach(a=>a.addEventListener('click',()=>s.classList.remove('show')));
     // Repayment form: show cash vs orange fields
     const type=document.getElementById('id_repayment_type');
     if(type){
