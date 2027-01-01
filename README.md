@@ -2,7 +2,8 @@
 
 A private, web-based management system for **FRESH ORANGE**, a fresh whole-orange
 buying and distribution business (not juice / processed beverages). It manages
-farmers, money lent to farmers, cash **and orange** repayments, sales, orange
+farmers, money lent to farmers, cash **and orange** repayments, the orange-truck
+register (Erer - Addis Ababa) with partial payments received, sales, orange
 stock (kg), expenses, other income, employees with role-based permissions,
 reports (PDF / Excel / CSV / print) and a full activity / audit log.
 
@@ -51,6 +52,14 @@ fresh-orange-business-system/
   (Pending / Partially Paid / Paid) is derived automatically.
 - Sales total = quantity × price/kg; stock is reduced automatically and
   **overselling beyond available stock is blocked**.
+- **Truck register (Buugga Diiwaanka Liinta):** each truck records date, truck
+  number, farm, plate/driver, regular (caadi) kg and small (yaryar) kg, with
+  buying and selling prices per kg. Total buying, total selling and profit
+  (faa'iido) are calculated automatically; selling prices may be left blank
+  until the truck is sold. Partial payments received (lacagaha la helay, qayb
+  qayb) are recorded per truck with date, method and recorder, the remaining
+  balance (haraaga maqan) is calculated after each payment, and a payment
+  cannot exceed that balance.
 - All money/quantity fields use `DecimalField` (never floats); financial saves
   run inside database transactions.
 - Employees can create records only in modules the admin grants them; **editing or

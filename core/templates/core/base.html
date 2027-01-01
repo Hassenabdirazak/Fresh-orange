@@ -23,7 +23,9 @@
     {% if perms_map.loans %}<a class="nav-link" href="{% url 'module_list' 'loans' %}"><i class="bi bi-cash-coin"></i>Farmer Loans</a>{% endif %}
     {% if perms_map.repayments %}<a class="nav-link" href="{% url 'module_list' 'repayments' %}"><i class="bi bi-arrow-return-left"></i>Repayments</a>{% endif %}
     <div class="section">Operations</div>
-    {% if perms_map.sales %}<a class="nav-link" href="{% url 'module_list' 'sales' %}"><i class="bi bi-cart-check"></i>Sales</a>
+    {% if perms_map.sales %}<a class="nav-link" href="{% url 'module_list' 'trucks' %}"><i class="bi bi-truck"></i>Gawaadhida Liinta</a>
+    <a class="nav-link" href="{% url 'module_list' 'truck-payments' %}"><i class="bi bi-cash-stack"></i>Lacagaha La Helay</a>
+    <a class="nav-link" href="{% url 'module_list' 'sales' %}"><i class="bi bi-cart-check"></i>Sales</a>
     <a class="nav-link" href="{% url 'module_list' 'customers' %}"><i class="bi bi-person-lines-fill"></i>Customers</a>{% endif %}
     {% if perms_map.inventory %}<a class="nav-link" href="{% url 'module_list' 'inventory' %}"><i class="bi bi-box-seam"></i>Inventory{% if low_stock %} <span class="badge bg-warning text-dark">Low</span>{% endif %}</a>{% endif %}
     {% if perms_map.finance %}<a class="nav-link" href="{% url 'module_list' 'expenses' %}"><i class="bi bi-receipt"></i>Expenses</a>

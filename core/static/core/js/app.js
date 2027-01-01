@@ -31,5 +31,21 @@
     // Sale total preview
     const sq=document.getElementById('id_quantity_kg'),sp=document.getElementById('id_price_per_kg'),st=document.getElementById('saleTotal');
     if(sq&&sp&&st){const c=()=>st.textContent=((parseFloat(sq.value)||0)*(parseFloat(sp.value)||0)).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});sq.addEventListener('input',c);sp.addEventListener('input',c);c();}
+    // Truck register preview: buying total, selling total, profit
+    const tb=document.getElementById('truckBuying');
+    if(tb){
+      const v=id=>parseFloat(document.getElementById(id)?.value)||0;
+      const fmt=n=>n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+      const c=()=>{
+        const buying=v('id_regular_kg')*v('id_buying_regular_price')+v('id_small_kg')*v('id_buying_small_price');
+        const selling=v('id_regular_kg')*v('id_selling_regular_price')+v('id_small_kg')*v('id_selling_small_price');
+        tb.textContent=fmt(buying);
+        document.getElementById('truckSelling').textContent=fmt(selling);
+        document.getElementById('truckProfit').textContent=fmt(selling-buying);
+      };
+      ['id_regular_kg','id_small_kg','id_buying_regular_price','id_buying_small_price',
+       'id_selling_regular_price','id_selling_small_price'].forEach(id=>document.getElementById(id)?.addEventListener('input',c));
+      c();
+    }
   });
 })();

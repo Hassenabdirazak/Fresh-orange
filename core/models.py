@@ -227,6 +227,167 @@ class Sale(TimeStamped):
                               movement_date=self.sale_date, unit_price=self.price_per_kg,
                               recorded_by=self.recorded_by, notes=f'Sale {self.code} to {self.display_customer}'))
 
+class TruckLoad(TimeStamped):
+    """One orange truck in the Erer - Addis Ababa register (Buugga Diiwaanka Liinta).
+
+    Buying/selling columns are prices per kg. The system calculates:
+      Wadarta iibsiga = (Caadi kg x iibsi caadi) + (Yaryar kg x iibsi yaryar)
+      Wadarta iibka   = (Caadi kg x iib caadi)   + (Yaryar kg x iib yaryar)
+      Faa'iido        = Wadarta iibka - Wadarta iibsiga
+    Selling prices may be left blank until the truck is sold in Addis Ababa;
+    profit and the money still owed only appear once they are entered.
+    """
+    code = models.CharField(max_length=20, unique=True, blank=True, editable=False)
+    date = models.DateField(default=timezone.localdate, verbose_name='Taariikh')
+    truck_number = models.CharField(max_length=50, verbose_name='Gaadhi No.')
+    farm_name = models.CharField(max_length=150, blank=True, verbose_name='Beerta')
+    plate_number = models.CharField(max_length=50, blank=True, verbose_name='Targada')
+    driver_name = models.CharField(max_length=150, blank=True, verbose_name='Darawal')
+    origin = models.CharField(max_length=100, default='Erer', verbose_name='Ka soo baxay')
+    destination = models.CharField(max_length=100, default='Addis Ababa', verbose_name='U socda')
+    regular_kg = models.DecimalField(**QTY, default=Decimal('0'), blank=True, verbose_name='Caadi (kg)')
+    small_kg = models.DecimalField(**QTY, default=Decimal('0'), blank=True, verbose_name='Yaryar (kg)')
+    buying_regular_price = models.DecimalField(**MONEY, default=ZERO, blank=True,
+                                               verbose_name='Iibsi (Buying): caadi — qiimaha kg')
+    buying_small_price = models.DecimalField(**MONEY, default=ZERO, blank=True,
+                                             verbose_name='Iibsi (Buying): yaryar — qiimaha kg')
+    selling_regular_price = models.DecimalField(**MONEY, blank=True, null=True,
+                                                verbose_name='Iib (Selling): caadi — qiimaha kg')
+    selling_small_price = models.DecimalField(**MONEY, blank=True, null=True,
+                                              verbose_name='Iib (Selling): yaryar — qiimaha kg')
+    notes = models.TextField(blank=True, verbose_name='Faallo')
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                    on_delete=models.SET_NULL, related_name='truck_loads_recorded',
+                                    verbose_name='Qofka qoray')
+    class Meta:
+        ordering = ['-date', '-id']
+        verbose_name = 'Gaadhi liin ah'
+        verbose_name_plural = 'Gawaadhida liinta'
+        constraints = [
+            models.CheckConstraint(condition=models.Q(regular_kg__gte=0, small_kg__gte=0), name='truck_kg_nonnegative'),
+            models.CheckConstraint(condition=models.Q(buying_regular_price__gte=0, buying_small_price__gte=0), name='truck_buying_nonnegative'),
+        ]
+        indexes = [models.Index(fields=['date']), models.Index(fields=['truck_number'])]
+    def __str__(self): return f'{self.truck_number} — {self.date} — {self.farm_name or self.route}'
+    @property
+    def route(self): return f'{self.origin} - {self.destination}'
+    @property
+    def plate_driver(self):
+        return ' / '.join(x for x in [self.plate_number, self.driver_name] if x) or '—'
+    @property
+    def total_kg(self): return (self.regular_kg or Decimal('0')) + (self.small_kg or Decimal('0'))
+    @property
+    def total_buying(self):
+        return ((self.regular_kg or Decimal('0')) * (self.buying_regular_price or ZERO)
+                + (self.small_kg or Decimal('0')) * (self.buying_small_price or ZERO)).quantize(Decimal('0.01'))
+    @property
+    def has_selling_price(self):
+        return bool((self.regular_kg and self.selling_regular_price)
+                    or (self.small_kg and self.selling_small_price))
+    @property
+    def total_selling(self):
+        return ((self.regular_kg or Decimal('0')) * (self.selling_regular_price or ZERO)
+                + (self.small_kg or Decimal('0')) * (self.selling_small_price or ZERO)).quantize(Decimal('0.01'))
+    @property
+    def profit(self):
+        return (self.total_selling - self.total_buying).quantize(Decimal('0.01')) if self.has_selling_price else None
+    @property
+    def amount_received(self):
+        if not self.pk: return ZERO
+        return self.payments.aggregate(v=Sum('amount'))['v'] or ZERO
+    @property
+    def remaining_balance(self):
+        return (self.total_selling - self.amount_received).quantize(Decimal('0.01')) if self.has_selling_price else None
+    @property
+    def payment_status(self):
+        if not self.has_selling_price: return 'Iibka weli lama gelin'
+        if self.remaining_balance <= 0: return 'Waa la bixiyay'
+        if self.amount_received > 0: return 'Qayb waa la bixiyay'
+        return 'Weli lama bixin'
+    @property
+    def recorded_by_display(self):
+        if not self.recorded_by: return ''
+        return self.recorded_by.get_full_name() or self.recorded_by.username
+    def clean(self):
+        for field in ('regular_kg', 'small_kg', 'buying_regular_price', 'buying_small_price'):
+            if getattr(self, field) is None: setattr(self, field, Decimal('0'))
+        if self.regular_kg < 0 or self.small_kg < 0:
+            raise ValidationError('Kg-gu ma noqon karo tiro taban (negative).')
+        if self.total_kg <= 0:
+            raise ValidationError('Geli ugu yaraan Caadi (kg) ama Yaryar (kg).')
+        if self.regular_kg > 0 and (not self.buying_regular_price or self.buying_regular_price <= 0):
+            raise ValidationError({'buying_regular_price': 'Geli qiimaha iibsiga caadi ee halkii kg.'})
+        if self.small_kg > 0 and (not self.buying_small_price or self.buying_small_price <= 0):
+            raise ValidationError({'buying_small_price': 'Geli qiimaha iibsiga yaryar ee halkii kg.'})
+        selling = [bool(self.selling_regular_price), bool(self.selling_small_price)]
+        needed = [self.regular_kg > 0, self.small_kg > 0]
+        if any(selling) and not all(s or not n for s, n in zip(selling, needed)):
+            raise ValidationError('Geli qiimaha iibka ee caadi iyo yaryar labadaba, ama labadaba madhan ka tag ilaa gaadhiga la iibiyo.')
+        if self.pk and self.has_selling_price and self.total_selling < self.amount_received:
+            raise ValidationError('Wadarta iibku kama yaraan karto lacagta hore loo helay.')
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+        if not self.code:
+            self.code = f'FO-T-{self.pk:04d}'
+            super().save(update_fields=['code'])
+
+class TruckPayment(TimeStamped):
+    """Partial money received for one truck load (Lacagaha la helay, qayb qayb)."""
+    METHODS = [('cash', 'Kaash (Cash)'), ('bank', 'Baanka (Bank transfer)'),
+               ('telebirr', 'Telebirr'), ('cbe_birr', 'CBE Birr'),
+               ('mobile', 'Mobile money kale'), ('other', 'Hab kale')]
+    code = models.CharField(max_length=20, unique=True, blank=True, editable=False)
+    truck = models.ForeignKey(TruckLoad, on_delete=models.PROTECT, related_name='payments',
+                              verbose_name='Gaadhi No.')
+    payment_date = models.DateField(default=timezone.localdate, verbose_name='Taariikh')
+    payment_method = models.CharField(max_length=20, choices=METHODS, default='cash',
+                                      verbose_name='Habka lacagta')
+    amount = models.DecimalField(**MONEY, verbose_name='Lacagta la helay')
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                    on_delete=models.SET_NULL, related_name='truck_payments_recorded',
+                                    verbose_name='Qofka qoray')
+    notes = models.TextField(blank=True, verbose_name='Faallo')
+    class Meta:
+        ordering = ['-payment_date', '-id']
+        verbose_name = 'Lacag gaadhi laga helay'
+        verbose_name_plural = 'Lacagaha la helay'
+        constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name='truck_payment_positive')]
+        indexes = [models.Index(fields=['payment_date'])]
+    def __str__(self): return f'{self.truck.truck_number} — {self.amount} — {self.payment_date}'
+    @property
+    def truck_number(self): return self.truck.truck_number
+    @property
+    def recorded_by_display(self):
+        if not self.recorded_by: return ''
+        return self.recorded_by.get_full_name() or self.recorded_by.username
+    @property
+    def remaining_after(self):
+        """Haraaga maqan after this payment (in date order)."""
+        if not self.truck.has_selling_price: return None
+        if not self.pk:
+            return (self.truck.total_selling - self.truck.amount_received - (self.amount or ZERO)).quantize(Decimal('0.01'))
+        paid = self.truck.payments.filter(
+            models.Q(payment_date__lt=self.payment_date)
+            | models.Q(payment_date=self.payment_date, id__lte=self.pk)).aggregate(v=Sum('amount'))['v'] or ZERO
+        return (self.truck.total_selling - paid).quantize(Decimal('0.01'))
+    def clean(self):
+        if not self.amount or self.amount <= 0:
+            raise ValidationError({'amount': 'Geli lacag ka badan eber.'})
+        if self.truck_id:
+            if not self.truck.has_selling_price:
+                raise ValidationError({'truck': 'Marka hore geli qiimaha iibka gaadhigan, kadibna lacagta la helay qor.'})
+            others = self.truck.payments.exclude(pk=self.pk).aggregate(v=Sum('amount'))['v'] or ZERO
+            remaining = self.truck.total_selling - others
+            if self.amount > remaining:
+                raise ValidationError({'amount': f'Lacagtu waxay ka badan tahay haraaga maqan ({remaining}).'})
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+        if not self.code:
+            self.code = f'FO-TP-{self.pk:04d}'
+            super().save(update_fields=['code'])
+
 class InventoryMovement(TimeStamped):
     TYPES = [('purchase', 'Orange purchase'), ('incoming', 'Incoming stock'), ('orange_repayment', 'Orange repayment'),
              ('sale', 'Sale (outgoing)'), ('adjustment_in', 'Adjustment in'), ('adjustment_out', 'Adjustment out'), ('spoilage', 'Spoilage / loss')]

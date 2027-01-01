@@ -16,9 +16,11 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .forms import (CustomerForm, EmployeeForm, ExpenseForm, FarmerForm, IncomeForm,
-                    InventoryForm, LoanForm, RepaymentForm, SaleForm, SettingsForm)
+                    InventoryForm, LoanForm, RepaymentForm, SaleForm, SettingsForm,
+                    TruckLoadForm, TruckPaymentForm)
 from .models import (ActivityLog, Customer, EmployeeProfile, Expense, Farmer, Income,
                      InventoryMovement, Loan, Repayment, Sale, SystemSetting,
+                     TruckLoad, TruckPayment,
                      current_stock_kg, log_activity, user_can, user_is_admin)
 
 User = get_user_model()
@@ -76,6 +78,12 @@ def dashboard(request):
     ]
     if can_sales:
         cards.append(('Total Sales', total_sales, 'bi-cart-check', 'money'))
+        trucks = list(TruckLoad.objects.all())
+        cards.append(("Faa'iidada Gawaadhida (Erer–Addis)",
+                      sum((t.profit for t in trucks if t.profit is not None), ZERO), 'bi-truck', 'money'))
+        cards.append(('Lacagta Gawaadhida ee Maqan',
+                      sum((t.remaining_balance for t in trucks if t.remaining_balance is not None), ZERO),
+                      'bi-hourglass-split', 'money'))
     if can_finance:
         cards += [('Total Business Expenses', total_expenses, 'bi-receipt', 'money'),
                   ('Total Business Income', total_sales + other_income, 'bi-graph-up-arrow', 'money')]
@@ -142,6 +150,25 @@ MODULES = {
                            ('Status', 'get_payment_status_display'), ('By', 'recorded_by')],
                   search=['code', 'customer_name', 'customer_phone', 'customer__name'],
                   filters={'payment_status': ['paid', 'partial', 'unpaid']}),
+    'trucks': dict(model=TruckLoad, form=TruckLoadForm,
+                   title='Diiwaanka Gawaadhida Liinta (Erer - Addis Ababa)', icon='bi-truck',
+                   columns=[('Taariikh', 'date'), ('Gaadhi No.', 'truck_number'), ('Beerta', 'farm_name'),
+                            ('Targada / Darawal', 'plate_driver'), ('Caadi (kg)', 'regular_kg'),
+                            ('Yaryar (kg)', 'small_kg'), ('Iibsi: caadi', 'buying_regular_price'),
+                            ('Iibsi: yaryar', 'buying_small_price'), ('Wadarta iibsiga', 'total_buying'),
+                            ('Iib: caadi', 'selling_regular_price'), ('Iib: yaryar', 'selling_small_price'),
+                            ('Wadarta iibka', 'total_selling'), ("Faa'iido", 'profit'),
+                            ('Lacagta la helay', 'amount_received'), ('Haraaga maqan', 'remaining_balance'),
+                            ('Xaaladda', 'payment_status')],
+                   search=['truck_number', 'farm_name', 'plate_number', 'driver_name', 'code'], module='sales'),
+    'truck-payments': dict(model=TruckPayment, form=TruckPaymentForm,
+                           title='Lacagaha La Helay (qayb qayb)', icon='bi-cash-stack',
+                           columns=[('Taariikh', 'payment_date'), ('Gaadhi No.', 'truck_number'),
+                                    ('Habka lacagta', 'get_payment_method_display'),
+                                    ('Lacagta la helay', 'amount'), ('Haraaga maqan', 'remaining_after'),
+                                    ('Qofka qoray', 'recorded_by_display'), ('Faallo', 'notes')],
+                           search=['truck__truck_number', 'truck__farm_name', 'notes', 'code'], module='sales',
+                           filters={'payment_method': [c[0] for c in TruckPayment.METHODS]}),
     'inventory': dict(model=InventoryMovement, form=InventoryForm, title='Inventory & Orange Purchases', icon='bi-box-seam',
                       columns=[('Date', 'movement_date'), ('Type', 'get_movement_type_display'), ('Direction', 'direction'),
                                ('Qty (kg)', 'quantity_kg'), ('Price/kg', 'unit_price'), ('Farmer / Supplier', 'farmer'),
@@ -161,7 +188,7 @@ MODULES = {
 }
 DATE_FIELDS = {'loans': 'loan_date', 'repayments': 'payment_date', 'sales': 'sale_date',
                'inventory': 'movement_date', 'expenses': 'expense_date', 'income': 'income_date',
-               'farmers': 'registration_date'}
+               'farmers': 'registration_date', 'trucks': 'date', 'truck-payments': 'payment_date'}
 
 def _module_or_404(module):
     return MODULES.get(module)
@@ -179,6 +206,8 @@ def module_list(request, module):
     # select_related where useful
     if module == 'loans': qs = qs.select_related('farmer', 'recorded_by')
     if module == 'repayments': qs = qs.select_related('loan__farmer', 'received_by')
+    if module == 'trucks': qs = qs.select_related('recorded_by').prefetch_related('payments')
+    if module == 'truck-payments': qs = qs.select_related('truck', 'recorded_by')
     q = request.GET.get('q', '').strip()
     if q:
         cond = Q()
@@ -210,6 +239,15 @@ def module_list(request, module):
     elif module == 'sales': summary = [('Total sales (filtered)', sum((i.total_amount or ZERO for i in items), ZERO)),
                                        ('Quantity sold (kg)', sum((i.quantity_kg for i in items), Decimal('0')))]
     elif module in ('expenses', 'income'): summary = [('Total (filtered)', sum((i.amount for i in items), ZERO))]
+    elif module == 'trucks': summary = [
+        ('Wadarta iibsiga', sum((i.total_buying for i in items), ZERO)),
+        ('Wadarta iibka', sum((i.total_selling for i in items if i.has_selling_price), ZERO)),
+        ("Wadarta faa'iidada", sum((i.profit for i in items if i.profit is not None), ZERO)),
+        ('Lacagta la helay', sum((i.amount_received for i in items), ZERO)),
+        ('Haraaga maqan', sum((i.remaining_balance for i in items if i.remaining_balance is not None), ZERO)),
+        ('Wadarta kg', sum((i.total_kg for i in items), Decimal('0')))]
+    elif module == 'truck-payments': summary = [
+        ('Wadarta lacagta la helay', sum((i.amount for i in items), ZERO))]
     elif module == 'inventory': summary = [('Current stock (kg)', current_stock_kg())]
     elif module == 'farmers': summary = [('Farmers shown', len(items)),
                                          ('Total outstanding debt', sum((i.outstanding_debt for i in items), ZERO))]
@@ -237,7 +275,8 @@ def module_form(request, module, pk=None):
         return HttpResponseForbidden('You do not have permission to access this module.')
     obj = get_object_or_404(cfg['model'], pk=pk) if pk else None
     # Financial records: editing is admin-only (employees create new entries).
-    if obj is not None and module in ('loans', 'repayments', 'sales', 'expenses', 'income', 'inventory') \
+    if obj is not None and module in ('loans', 'repayments', 'sales', 'expenses', 'income', 'inventory',
+                                      'trucks', 'truck-payments') \
             and not user_is_admin(request.user):
         return HttpResponseForbidden('Only an administrator can edit financial records. Record a new entry or ask the admin.')
     if request.method == 'POST':
@@ -266,6 +305,7 @@ def module_form(request, module, pk=None):
         if module == 'loans' and request.GET.get('farmer'): initial['farmer'] = request.GET['farmer']
         if module == 'repayments' and request.GET.get('loan'): initial['loan'] = request.GET['loan']
         if module == 'repayments' and request.GET.get('type'): initial['repayment_type'] = request.GET['type']
+        if module == 'truck-payments' and request.GET.get('truck'): initial['truck'] = request.GET['truck']
         form = cfg['form'](instance=obj, initial=initial)
     return render(request, 'core/module_form.html',
                   {'module': module, 'cfg': cfg, 'form': form, 'obj': obj,
@@ -371,6 +411,8 @@ REPORTS = {
     'expenses': 'Expense Report',
     'income': 'Income Report',
     'employee-activity': 'Employee Activity Report',
+    'truck-loads': 'Diiwaanka Gawaadhida Liinta (Erer - Addis Ababa)',
+    'truck-payments': 'Lacagaha La Helay (qayb qayb)',
 }
 
 def report_data(request, slug):
@@ -418,6 +460,33 @@ def report_data(request, slug):
         qs = ranged(model.objects.all(), field)
         headers = ['ID', 'Category', 'Amount', 'Date', 'Description', 'Recorded by']
         rows = [[x.code, x.get_category_display(), x.amount, getattr(x, field), x.description, str(x.recorded_by or '')] for x in qs]
+    elif slug == 'truck-loads':
+        qs = ranged(TruckLoad.objects.select_related('recorded_by'), 'date')
+        headers = ['Taariikh', 'Gaadhi No.', 'Beerta', 'Targada / Darawal', 'Caadi (kg)', 'Yaryar (kg)',
+                   'Iibsi: caadi', 'Iibsi: yaryar', 'Wadarta iibsiga', 'Iib: caadi', 'Iib: yaryar',
+                   'Wadarta iibka', "Faa'iido", 'Lacagta la helay', 'Haraaga maqan', 'Xaaladda']
+        rows = [[t.date, t.truck_number, t.farm_name, t.plate_driver, t.regular_kg, t.small_kg,
+                 t.buying_regular_price, t.buying_small_price, t.total_buying,
+                 t.selling_regular_price or '', t.selling_small_price or '',
+                 t.total_selling if t.has_selling_price else '', t.profit if t.profit is not None else '',
+                 t.amount_received, t.remaining_balance if t.remaining_balance is not None else '',
+                 t.payment_status] for t in qs]
+        trucks = list(qs)
+        rows.append(['', '', '', 'WADARTA', sum((t.regular_kg for t in trucks), Decimal('0')),
+                     sum((t.small_kg for t in trucks), Decimal('0')), '', '',
+                     sum((t.total_buying for t in trucks), ZERO), '', '',
+                     sum((t.total_selling for t in trucks if t.has_selling_price), ZERO),
+                     sum((t.profit for t in trucks if t.profit is not None), ZERO),
+                     sum((t.amount_received for t in trucks), ZERO),
+                     sum((t.remaining_balance for t in trucks if t.remaining_balance is not None), ZERO), ''])
+    elif slug == 'truck-payments':
+        qs = ranged(TruckPayment.objects.select_related('truck', 'recorded_by'), 'payment_date')
+        headers = ['Taariikh', 'Gaadhi No.', 'Habka lacagta', 'Lacagta la helay',
+                   'Haraaga maqan', 'Qofka qoray', 'Faallo']
+        rows = [[p.payment_date, p.truck_number, p.get_payment_method_display(), p.amount,
+                 p.remaining_after if p.remaining_after is not None else '',
+                 p.recorded_by_display, p.notes] for p in qs]
+        rows.append(['', '', 'WADARTA', sum((p.amount for p in qs), ZERO), '', '', ''])
     elif slug == 'employee-activity':
         qs = ActivityLog.objects.all()
         if date_from: qs = qs.filter(created_at__date__gte=date_from)

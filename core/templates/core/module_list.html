@@ -3,7 +3,7 @@
 {% block content %}
 <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
   <h4 class="mb-0"><i class="bi {{ cfg.icon }}" style="color:var(--orange)"></i> {{ cfg.title }}</h4>
-  <a class="btn btn-primary ms-auto" href="{% url 'module_add' module %}"><i class="bi bi-plus-lg"></i> Add new</a>
+  <a class="btn btn-primary ms-auto" href="{% url 'module_add' module %}"><i class="bi bi-plus-lg"></i> {% if module == 'trucks' %}Gaadhi cusub ku dar{% elif module == 'truck-payments' %}Lacag la helay qor{% else %}Add new{% endif %}</a>
 </div>
 {% if summary %}<div class="row g-3 mb-3">{% for label, value in summary %}
   <div class="col-sm-6 col-lg-4"><div class="card stat-card p-3"><div class="text-muted small">{{ label }}</div>
@@ -27,11 +27,12 @@
 <thead><tr>{% for label, attr in cfg.columns %}<th>{{ label }}</th>{% endfor %}<th class="text-end no-print">Actions</th></tr></thead>
 <tbody>
 {% for obj, cells in rows %}<tr>
-  {% for cell in cells %}<td>{{ cell|default:'—' }}</td>{% endfor %}
+  {% for cell in cells %}<td>{% if cell is None or cell == '' %}—{% else %}{{ cell }}{% endif %}</td>{% endfor %}
   <td class="text-end text-nowrap no-print">
     {% if module == 'farmers' %}<a class="btn btn-sm btn-outline-success" href="{% url 'farmer_detail' obj.pk %}"><i class="bi bi-eye"></i></a>{% endif %}
     {% if module == 'loans' %}<a class="btn btn-sm btn-outline-success" href="{% url 'loan_detail' obj.pk %}"><i class="bi bi-eye"></i></a>
       <a class="btn btn-sm btn-outline-primary" href="{% url 'module_add' 'repayments' %}?loan={{ obj.pk }}" title="Record repayment"><i class="bi bi-arrow-return-left"></i></a>{% endif %}
+    {% if module == 'trucks' %}<a class="btn btn-sm btn-outline-primary" href="{% url 'module_add' 'truck-payments' %}?truck={{ obj.pk }}" title="Lacag la helay qor"><i class="bi bi-cash-stack"></i></a>{% endif %}
     <a class="btn btn-sm btn-outline-secondary" href="{% url 'module_edit' module obj.pk %}"><i class="bi bi-pencil"></i></a>
     {% if is_admin_user %}<a class="btn btn-sm btn-outline-danger" href="{% url 'module_delete' module obj.pk %}"><i class="bi bi-trash"></i></a>{% endif %}
   </td></tr>

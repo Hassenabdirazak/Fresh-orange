@@ -21,6 +21,12 @@
     </div>
     {% if module == 'repayments' %}<div class="alert alert-warning mt-3 mb-0">Orange repayment value: <strong>{{ business.currency }} <span id="orangeValue">0.00</span></strong> (quantity × price per kg). It is subtracted from the farmer's debt and added to stock automatically.</div>{% endif %}
     {% if module == 'sales' %}<div class="alert alert-success mt-3 mb-0">Total sale amount: <strong>{{ business.currency }} <span id="saleTotal">0.00</span></strong>. Stock is reduced automatically.</div>{% endif %}
+    {% if module == 'trucks' %}<div class="alert alert-success mt-3 mb-0">
+      Wadarta iibsiga: <strong>{{ business.currency }} <span id="truckBuying">0.00</span></strong> ·
+      Wadarta iibka: <strong>{{ business.currency }} <span id="truckSelling">0.00</span></strong> ·
+      Faa'iido: <strong>{{ business.currency }} <span id="truckProfit">0.00</span></strong><br>
+      <span class="small">System-ku wuu xisaabinayaa: (Caadi kg × qiimaha caadi) + (Yaryar kg × qiimaha yaryar). Qiimaha iibka madhan ka tag haddii gaadhiga weli aan la iibin.</span></div>{% endif %}
+    {% if module == 'truck-payments' %}<div class="alert alert-success mt-3 mb-0">Haraaga maqan system-ku wuu xisaabinayaa kadib markaad lacagta qaybta ah kaydiso. Lacagtu kama badnaan karto haraaga.</div>{% endif %}
     <div class="d-flex gap-2 mt-4">
       <button class="btn btn-primary px-4"><i class="bi bi-check-lg"></i> Save</button>
       <a class="btn btn-outline-secondary" href="{% url 'module_list' module %}">Cancel</a>

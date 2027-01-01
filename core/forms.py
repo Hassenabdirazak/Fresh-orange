@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
-from .models import Customer, EmployeeProfile, Expense, Farmer, Income, InventoryMovement, Loan, Repayment, Sale, SystemSetting
+from .models import (Customer, EmployeeProfile, Expense, Farmer, Income, InventoryMovement,
+                     Loan, Repayment, Sale, SystemSetting, TruckLoad, TruckPayment)
 
 User = get_user_model()
 
@@ -49,6 +50,35 @@ class SaleForm(BootstrapForm):
                   'payment_status', 'amount_paid', 'payment_method', 'notes']
         widgets = {'notes': forms.Textarea(attrs={'rows': 2})}
         help_texts = {'amount_paid': 'Only needed for partially paid sales. Paid = full total, Unpaid = 0.'}
+
+class TruckLoadForm(BootstrapForm):
+    class Meta:
+        model = TruckLoad
+        fields = ['date', 'truck_number', 'farm_name', 'plate_number', 'driver_name',
+                  'origin', 'destination', 'regular_kg', 'small_kg',
+                  'buying_regular_price', 'buying_small_price',
+                  'selling_regular_price', 'selling_small_price', 'notes']
+        widgets = {'notes': forms.Textarea(attrs={'rows': 2})}
+        help_texts = {
+            'buying_regular_price': 'Qiimaha halkii kg (ETB/kg). System-ku wuxuu xisaabinayaa kg × qiimaha.',
+            'buying_small_price': 'Qiimaha halkii kg (ETB/kg).',
+            'selling_regular_price': 'Qiimaha halkii kg (ETB/kg). Madhan ka tag haddii gaadhiga weli aan la iibin.',
+            'selling_small_price': 'Qiimaha halkii kg (ETB/kg). Madhan ka tag haddii gaadhiga weli aan la iibin.',
+        }
+
+class TruckPaymentForm(BootstrapForm):
+    class Meta:
+        model = TruckPayment
+        fields = ['payment_date', 'truck', 'payment_method', 'amount', 'notes']
+        widgets = {'notes': forms.Textarea(attrs={'rows': 2})}
+        help_texts = {'amount': 'Lacagta qaybta ah ee maanta la helay. Haraaga maqan system-ku wuu xisaabinayaa.'}
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Only trucks whose selling price is known can receive money.
+        self.fields['truck'].queryset = TruckLoad.objects.all()
+        self.fields['truck'].label_from_instance = lambda t: (
+            f'{t.truck_number} — {t.date} — {t.farm_name or t.route}'
+            + (f' — haraaga: {t.remaining_balance}' if t.remaining_balance is not None else ' — iibka weli lama gelin'))
 
 class InventoryForm(BootstrapForm):
     class Meta:
