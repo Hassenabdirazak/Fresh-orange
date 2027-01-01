@@ -12,6 +12,7 @@ services:
     buildCommand: "./build.sh"
     startCommand: "gunicorn fresh_orange.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120"
     healthCheckPath: /healthz/
+    autoDeployTrigger: commit
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.7
