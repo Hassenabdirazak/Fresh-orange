@@ -14,11 +14,11 @@
 
 <div class="row g-3 mb-4">
   {% if can_finance %}<div class="col-lg-6"><div class="card p-3 h-100"><h6 class="fw-bold">Monthly Income vs Expenses</h6><canvas id="incomeChart" height="220"></canvas></div></div>{% endif %}
-  <div class="{% if can_finance %}col-lg-6{% else %}col-12{% endif %}"><div class="card p-3 h-100"><h6 class="fw-bold">Monthly Loans vs Repayments</h6><canvas id="loanChart" height="220"></canvas></div></div>
+  {% if can_credit %}<div class="{% if can_finance %}col-lg-6{% else %}col-12{% endif %}"><div class="card p-3 h-100"><h6 class="fw-bold">Monthly Loans vs Repayments</h6><canvas id="loanChart" height="220"></canvas></div></div>{% endif %}
 </div>
 
 <div class="row g-3">
-  <div class="col-lg-4"><div class="card p-3 h-100"><h6 class="fw-bold">Outstanding Debts</h6>
+  {% if can_credit %}<div class="col-lg-4"><div class="card p-3 h-100"><h6 class="fw-bold">Outstanding Debts</h6>
     {% for f in outstanding_farmers %}<div class="d-flex justify-content-between border-bottom py-2">
       <a href="{% url 'farmer_detail' f.pk %}">{{ f.full_name }}</a><strong>{{ business.currency }} {{ f.outstanding_debt|floatformat:2 }}</strong></div>
     {% empty %}<p class="text-muted mb-0">No outstanding farmer debts. 🎉</p>{% endfor %}
@@ -34,7 +34,7 @@
       <span>{{ r.loan.farmer.full_name }}<br><small class="text-muted">{{ r.code }} · {{ r.get_repayment_type_display }} · {{ r.payment_date }}</small></span>
       <strong>{{ r.amount|floatformat:2 }}</strong></div>
     {% empty %}<p class="text-muted mb-0">No repayments recorded yet.</p>{% endfor %}
-  </div></div>
+  </div></div>{% endif %}
   {% if recent_sales %}<div class="col-lg-4"><div class="card p-3 h-100"><h6 class="fw-bold">Recent Sales</h6>
     {% for s in recent_sales %}<div class="d-flex justify-content-between border-bottom py-2">
       <span>{{ s.display_customer }}<br><small class="text-muted">{{ s.code }} · {{ s.quantity_kg }} kg · {{ s.sale_date }}</small></span>
@@ -59,8 +59,8 @@ const opts={responsive:true,plugins:{legend:{position:'bottom'}},scales:{y:{begi
 {% if can_finance %}new Chart(document.getElementById('incomeChart'),{type:'bar',data:{labels:d.labels,datasets:[
  {label:'Income (sales + other)',data:d.income,backgroundColor:'#176B3A'},
  {label:'Expenses',data:d.expenses,backgroundColor:'#F58220'}]},options:opts});{% endif %}
-new Chart(document.getElementById('loanChart'),{type:'line',data:{labels:d.labels,datasets:[
+{% if can_credit %}new Chart(document.getElementById('loanChart'),{type:'line',data:{labels:d.labels,datasets:[
  {label:'Loans given',data:d.loans,borderColor:'#F58220',backgroundColor:'rgba(245,130,32,.15)',fill:true,tension:.3},
- {label:'Repayments received',data:d.repayments,borderColor:'#176B3A',backgroundColor:'rgba(23,107,58,.12)',fill:true,tension:.3}]},options:opts});
+ {label:'Repayments received',data:d.repayments,borderColor:'#176B3A',backgroundColor:'rgba(23,107,58,.12)',fill:true,tension:.3}]},options:opts});{% endif %}
 </script>
 {% endblock %}

@@ -63,22 +63,31 @@ def dashboard(request):
     today = timezone.localdate()
     can_finance = user_can(request.user, 'finance') or user_is_admin(request.user)
     can_sales = user_can(request.user, 'sales') or can_finance
+    can_credit = user_can(request.user, 'loans') or user_can(request.user, 'repayments') or user_is_admin(request.user)
+    can_trucks = user_can(request.user, 'trucks') or user_can(request.user, 'truck_payments')
     total_lent = money(Loan.objects.all())
     total_repaid = money(Repayment.objects.all())
     total_sales = money(Sale.objects.all(), 'total_amount')
     total_expenses = money(Expense.objects.all())
     other_income = money(Income.objects.all())
-    cards = [
-        ('Total Farmers', Farmer.objects.count(), 'bi-people', 'farmers'),
-        ('Total Money Lent', total_lent, 'bi-cash-coin', 'money'),
-        ('Outstanding Farmer Debts', total_lent - total_repaid, 'bi-exclamation-circle', 'money'),
-        ('Total Repaid Amount', total_repaid, 'bi-check-circle', 'money'),
-        ('Orange Repayments (value)', money(Repayment.objects.filter(repayment_type='orange')), 'bi-basket', 'money'),
-        ('Current Orange Stock (kg)', current_stock_kg(), 'bi-box-seam', 'kg'),
-    ]
+    cards = []
+    if user_can(request.user, 'farmers'):
+        cards.append(('Total Farmers', Farmer.objects.count(), 'bi-people', 'count'))
+    if can_credit:
+        cards += [
+            ('Total Money Lent', total_lent, 'bi-cash-coin', 'money'),
+            ('Outstanding Farmer Debts', total_lent - total_repaid, 'bi-exclamation-circle', 'money'),
+            ('Total Repaid Amount', total_repaid, 'bi-check-circle', 'money'),
+            ('Orange Repayments (value)', money(Repayment.objects.filter(repayment_type='orange')), 'bi-basket', 'money'),
+        ]
+    if user_can(request.user, 'inventory') or can_sales:
+        cards.append(('Current Orange Stock (kg)', current_stock_kg(), 'bi-box-seam', 'kg'))
     if can_sales:
         cards.append(('Total Sales', total_sales, 'bi-cart-check', 'money'))
+    if can_trucks:
         trucks = list(TruckLoad.objects.all())
+        cards.append(('Lacagaha Maanta La Helay',
+                      money(TruckPayment.objects.filter(payment_date=today)), 'bi-cash-stack', 'money'))
         cards.append(("Faa'iidada Gawaadhida (Erer–Addis)",
                       sum((t.profit for t in trucks if t.profit is not None), ZERO), 'bi-truck', 'money'))
         cards.append(('Lacagta Gawaadhida ee Maqan',
@@ -107,18 +116,18 @@ def dashboard(request):
         'labels': labels,
         'income': income_series if can_finance else [],
         'expenses': monthly(Expense.objects.all(), 'expense_date') if can_finance else [],
-        'loans': monthly(Loan.objects.all(), 'loan_date'),
-        'repayments': monthly(Repayment.objects.all(), 'payment_date'),
+        'loans': monthly(Loan.objects.all(), 'loan_date') if can_credit else [],
+        'repayments': monthly(Repayment.objects.all(), 'payment_date') if can_credit else [],
     }
     outstanding = [f for f in Farmer.objects.filter(is_active=True) if f.outstanding_debt > 0]
     outstanding.sort(key=lambda f: f.outstanding_debt, reverse=True)
     context = {
-        'cards': cards, 'chart_json': json.dumps(chart), 'can_finance': can_finance,
-        'recent_loans': Loan.objects.select_related('farmer')[:6],
-        'recent_repayments': Repayment.objects.select_related('loan__farmer')[:6],
+        'cards': cards, 'chart_json': json.dumps(chart), 'can_finance': can_finance, 'can_credit': can_credit,
+        'recent_loans': Loan.objects.select_related('farmer')[:6] if can_credit else [],
+        'recent_repayments': Repayment.objects.select_related('loan__farmer')[:6] if can_credit else [],
         'recent_sales': Sale.objects.all()[:6] if can_sales else [],
         'recent_expenses': Expense.objects.all()[:6] if can_finance else [],
-        'outstanding_farmers': outstanding[:8],
+        'outstanding_farmers': outstanding[:8] if can_credit else [],
         'recent_activity': ActivityLog.objects.all()[:8] if user_is_admin(request.user) else [],
         'today_sales': money(Sale.objects.filter(sale_date=today), 'total_amount') if can_sales else None,
         'month_expenses': money(Expense.objects.filter(expense_date__year=today.year, expense_date__month=today.month)) if can_finance else None,
@@ -160,14 +169,14 @@ MODULES = {
                             ('Wadarta iibka', 'total_selling'), ("Faa'iido", 'profit'),
                             ('Lacagta la helay', 'amount_received'), ('Haraaga maqan', 'remaining_balance'),
                             ('Xaaladda', 'payment_status')],
-                   search=['truck_number', 'farm_name', 'plate_number', 'driver_name', 'code'], module='sales'),
+                   search=['truck_number', 'farm_name', 'plate_number', 'driver_name', 'code'], module='trucks'),
     'truck-payments': dict(model=TruckPayment, form=TruckPaymentForm,
                            title='Lacagaha La Helay (qayb qayb)', icon='bi-cash-stack',
                            columns=[('Taariikh', 'payment_date'), ('Gaadhi No.', 'truck_number'),
                                     ('Habka lacagta', 'get_payment_method_display'),
                                     ('Lacagta la helay', 'amount'), ('Haraaga maqan', 'remaining_after'),
                                     ('Qofka qoray', 'recorded_by_display'), ('Faallo', 'notes')],
-                           search=['truck__truck_number', 'truck__farm_name', 'notes', 'code'], module='sales',
+                           search=['truck__truck_number', 'truck__farm_name', 'notes', 'code'], module='truck_payments',
                            filters={'payment_method': [c[0] for c in TruckPayment.METHODS]}),
     'inventory': dict(model=InventoryMovement, form=InventoryForm, title='Inventory & Orange Purchases', icon='bi-box-seam',
                       columns=[('Date', 'movement_date'), ('Type', 'get_movement_type_display'), ('Direction', 'direction'),
@@ -247,7 +256,8 @@ def module_list(request, module):
         ('Haraaga maqan', sum((i.remaining_balance for i in items if i.remaining_balance is not None), ZERO)),
         ('Wadarta kg', sum((i.total_kg for i in items), Decimal('0')))]
     elif module == 'truck-payments': summary = [
-        ('Wadarta lacagta la helay', sum((i.amount for i in items), ZERO))]
+        ('Lacagaha maanta la helay', money(TruckPayment.objects.filter(payment_date=timezone.localdate()))),
+        ('Wadarta lacagta la helay (shaandhada)', sum((i.amount for i in items), ZERO))]
     elif module == 'inventory': summary = [('Current stock (kg)', current_stock_kg())]
     elif module == 'farmers': summary = [('Farmers shown', len(items)),
                                          ('Total outstanding debt', sum((i.outstanding_debt for i in items), ZERO))]
@@ -368,7 +378,7 @@ def employee_form(request, pk=None):
                            role=getattr(p, 'role', 'employee'), phone=getattr(p, 'phone', ''),
                            **{f: getattr(p, f, False) for f in
                               ['can_manage_farmers','can_manage_loans','can_manage_repayments','can_manage_sales',
-                               'can_manage_inventory','can_manage_finance','can_view_reports']})
+                               'can_manage_trucks','can_manage_truck_payments','can_manage_inventory','can_manage_finance','can_view_reports']})
         else:
             initial = dict(role='employee', can_manage_farmers=True, can_manage_loans=True, can_manage_repayments=True)
         form = EmployeeForm(instance=user, initial=initial)

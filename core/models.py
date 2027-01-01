@@ -25,6 +25,8 @@ class EmployeeProfile(TimeStamped):
     can_manage_loans = models.BooleanField(default=True)
     can_manage_repayments = models.BooleanField(default=True)
     can_manage_sales = models.BooleanField(default=False)
+    can_manage_trucks = models.BooleanField(default=False)          # Gawaadhida Liinta
+    can_manage_truck_payments = models.BooleanField(default=False)  # Lacagaha La Helay
     can_manage_inventory = models.BooleanField(default=False)
     can_manage_finance = models.BooleanField(default=False)   # expenses / income
     can_view_reports = models.BooleanField(default=False)

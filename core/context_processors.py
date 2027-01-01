@@ -5,7 +5,7 @@ def business_context(request):
     ctx = {'business': SystemSetting.get_solo(), 'is_admin_user': user_is_admin(user)}
     if user and user.is_authenticated:
         ctx['perms_map'] = {m: user_can(user, m) for m in
-                            ['farmers','loans','repayments','sales','inventory','finance','reports']}
+                            ['farmers','loans','repayments','sales','trucks','truck_payments','inventory','finance','reports']}
         try:
             stock = current_stock_kg()
             ctx['current_stock'] = stock

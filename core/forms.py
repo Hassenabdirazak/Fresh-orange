@@ -116,6 +116,8 @@ class EmployeeForm(forms.Form):
     can_manage_loans = forms.BooleanField(required=False, label='Loans')
     can_manage_repayments = forms.BooleanField(required=False, label='Repayments')
     can_manage_sales = forms.BooleanField(required=False, label='Sales & customers')
+    can_manage_trucks = forms.BooleanField(required=False, label='Gawaadhida Liinta (orange trucks)')
+    can_manage_truck_payments = forms.BooleanField(required=False, label='Lacagaha La Helay (truck payments received)')
     can_manage_inventory = forms.BooleanField(required=False, label='Inventory')
     can_manage_finance = forms.BooleanField(required=False, label='Expenses & income')
     can_view_reports = forms.BooleanField(required=False, label='Reports')
@@ -153,7 +155,7 @@ class EmployeeForm(forms.Form):
         profile, _ = EmployeeProfile.objects.get_or_create(user=user)
         profile.role = d['role']; profile.phone = d['phone']; profile.is_active_employee = d['is_active']
         for f in ['can_manage_farmers','can_manage_loans','can_manage_repayments','can_manage_sales',
-                  'can_manage_inventory','can_manage_finance','can_view_reports']:
+                  'can_manage_trucks','can_manage_truck_payments','can_manage_inventory','can_manage_finance','can_view_reports']:
             setattr(profile, f, d[f])
         profile.save()
         return user

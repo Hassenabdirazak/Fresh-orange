@@ -13,7 +13,7 @@
 <td><span class="badge {% if u.employee_profile.role == 'admin' or u.is_superuser %}bg-warning text-dark{% else %}badge-soft{% endif %}">{% if u.is_superuser %}Super Admin{% else %}{{ u.employee_profile.get_role_display }}{% endif %}</span></td>
 <td class="small">{% if u.is_superuser or u.employee_profile.role == 'admin' %}Full access{% else %}
 {% if u.employee_profile.can_manage_farmers %}Farmers {% endif %}{% if u.employee_profile.can_manage_loans %}· Loans {% endif %}
-{% if u.employee_profile.can_manage_repayments %}· Repayments {% endif %}{% if u.employee_profile.can_manage_sales %}· Sales {% endif %}
+{% if u.employee_profile.can_manage_repayments %}· Repayments {% endif %}{% if u.employee_profile.can_manage_sales %}· Sales {% endif %}{% if u.employee_profile.can_manage_trucks %}· Gawaadhida Liinta {% endif %}{% if u.employee_profile.can_manage_truck_payments %}· Lacagaha La Helay {% endif %}
 {% if u.employee_profile.can_manage_inventory %}· Inventory {% endif %}{% if u.employee_profile.can_manage_finance %}· Finance {% endif %}
 {% if u.employee_profile.can_view_reports %}· Reports{% endif %}{% endif %}</td>
 <td>{% if u.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>

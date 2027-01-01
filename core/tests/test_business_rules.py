@@ -52,6 +52,24 @@ class BusinessRulesTests(TestCase):
         self.assertEqual(self.client.get(reverse('reports')).status_code, 403)
         self.assertEqual(self.client.get(reverse('module_list', args=['farmers'])).status_code, 200)
 
+    def test_truck_only_employee_access(self):
+        User = get_user_model()
+        truck_user = User.objects.create_user('truckemp', password='truckpass123')
+        EmployeeProfile.objects.update_or_create(user=truck_user, defaults=dict(
+            role='employee', can_manage_farmers=False, can_manage_loans=False,
+            can_manage_repayments=False, can_manage_sales=False,
+            can_manage_trucks=True, can_manage_truck_payments=True))
+        self.client.login(username='truckemp', password='truckpass123')
+        self.assertEqual(self.client.get(reverse('module_list', args=['trucks'])).status_code, 200)
+        self.assertEqual(self.client.get(reverse('module_list', args=['truck-payments'])).status_code, 200)
+        self.assertEqual(self.client.get(reverse('module_list', args=['farmers'])).status_code, 403)
+        self.assertEqual(self.client.get(reverse('module_list', args=['sales'])).status_code, 403)
+        self.assertEqual(self.client.get(reverse('module_list', args=['expenses'])).status_code, 403)
+        dash = self.client.get(reverse('dashboard'))
+        self.assertEqual(dash.status_code, 200)
+        self.assertContains(dash, 'Lacagaha Maanta La Helay')
+        self.assertNotContains(dash, 'Outstanding Farmer Debts')
+
     def test_login_required_and_dashboard_loads_for_admin(self):
         self.assertEqual(self.client.get(reverse('dashboard')).status_code, 302)
         self.client.login(username='admin', password='adminpass123')
